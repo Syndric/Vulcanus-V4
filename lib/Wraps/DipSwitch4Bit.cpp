@@ -65,15 +65,12 @@ uint8_t DipSwitch4BitManager::readValue() {
   bool b1 = setup_.inputMux_.isPressed(setup_.channels_[1]);
   bool b2 = setup_.inputMux_.isPressed(setup_.channels_[2]);
   bool b3 = setup_.inputMux_.isPressed(setup_.channels_[3]);
-
-  // Perform the binary calculation
-  // (bit0 * 1) + (bit1 * 2) + (bit2 * 4) + (bit3 * 8)
   
   uint8_t value = 0;
-  if (b0) value |= 1;  // bit 0
-  if (b1) value |= 2;  // bit 1
-  if (b2) value |= 4;  // bit 2
-  if (b3) value |= 8;  // bit 3
+  if (b0) value |= 8;  // bit 0
+  if (b1) value |= 4;  // bit 1
+  if (b2) value |= 2;  // bit 2
+  if (b3) value |= 1;  // bit 3
 
   return value;
 }

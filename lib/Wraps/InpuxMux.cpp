@@ -8,6 +8,7 @@
 #include "InputMux.h"
 #include <stdio.h>   // For snprintf
 #include <string.h>  // For memset
+#define MINTHRESH 200
 
 namespace Managers {
 
@@ -71,7 +72,7 @@ void InputMuxManager::update() {
         break; // Do nothing
 
       case ChannelMode::DIGITAL_RAW: {
-        int reading = setup_.muxDriver_.readDigital(i);
+        int reading = (setup_.muxDriver_.readAnalog(i) > MINTHRESH) ? HIGH : LOW;
         // Edge detection is instant, based on change from lastState_
         onPressFlag_[i] = (reading == HIGH && lastState_[i] == LOW);
         onReleaseFlag_[i] = (reading == LOW && lastState_[i] == HIGH);
@@ -80,7 +81,7 @@ void InputMuxManager::update() {
       }
 
       case ChannelMode::DIGITAL_DEBOUNCED: {
-        int rawReading = setup_.muxDriver_.readDigital(i);
+        int rawReading = (setup_.muxDriver_.readAnalog(i) > MINTHRESH) ? HIGH : LOW;
 
         if (rawReading != lastReading_[i]) {
           lastDebounceTime_[i] = currentTime; // Reset timer

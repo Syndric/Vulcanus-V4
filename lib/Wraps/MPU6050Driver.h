@@ -8,13 +8,11 @@
 #ifndef MPU6050_DRV_H
 #define MPU6050_DRV_H
 
-#include <BaseDriver.h>
 #include <Arduino.h>
-#include <array>
+#include <BaseDriver.h>
+#include <MPU6050_tockn.h>
 
-// Forward-declare from the library
-class MPU6050;
-class TwoWire;
+#include <array>
 
 namespace Drivers {
 
@@ -26,19 +24,11 @@ class MPU6050Setup : public Classes::BaseSetup {
  public:
   ~MPU6050Setup() = default;
   MPU6050Setup() = delete;
-  MPU6050Setup(const char* _id, uint8_t i2c_addr = 0x68,
-               TwoWire* wire_obj = nullptr,
-               int16_t ax_off = 0, int16_t ay_off = 0, int16_t az_off = 0,
-               int16_t gx_off = 0, int16_t gy_off = 0, int16_t gz_off = 0)
+  MPU6050Setup(const char* _id, TwoWire* wire_obj)
       : Classes::BaseSetup(_id),
-        i2cAddr_(i2c_addr),
-        wire_(wire_obj),
-        offsets_{ax_off, ay_off, az_off, gx_off, gy_off, gz_off} {}
+        wire_(wire_obj) {}
 
-  const uint8_t i2cAddr_;
-  TwoWire* const wire_; // Pointer to Wire, Wire1, etc.
-  // 6 offsets: ax, ay, az, gx, gy, gz
-  const std::array<int16_t, 6> offsets_;
+  TwoWire* const wire_;  // Pointer to Wire, Wire1, etc.
 };
 
 // ====================================================================
@@ -55,13 +45,7 @@ class MPU6050Setup : public Classes::BaseSetup {
  */
 class MPU6050Driver : public Classes::BaseDriver {
  public:
-  /**
-   * @brief LSB per (degree/second) for the default gyro
-   * sensitivity range of +/- 250 dps.
-   */
-  static constexpr float GYRO_SENSITIVITY = 131.0;
-
-  virtual ~MPU6050Driver(); // Deconstructor needs implementation
+  virtual ~MPU6050Driver();  // Deconstructor needs implementation
 
   /**
    * @brief Constructor for the MPU6050 Driver.
@@ -76,14 +60,16 @@ class MPU6050Driver : public Classes::BaseDriver {
   void update() override;
 
   // --- Public API for this driver ---
+  /*float getX() { return getAngleDifference_deg(gx_, 0); }
+  float getY() { return getAngleDifference_deg(gy_, 0); }
+  float getZ() { return getAngleDifference_deg(gz_, 0); }*/
   float getX() { return gx_; }
   float getY() { return gy_; }
   float getZ() { return gz_; }
+  
   // --- Static angle helpers ---
-
   static float getAngleDifference_deg(float angle1, float angle2);
   static float getAngleDifference_rad(float angle1, float angle2);
-
  private:
   /// @brief Reference to the setup object
   const MPU6050Setup& setup_;
@@ -93,10 +79,10 @@ class MPU6050Driver : public Classes::BaseDriver {
 
   /// @brief Pointer to the MPU6050 library object.
   MPU6050* mpu_;
-
+  
   // --- Internal data storage (6-axis) ---
-  int16_t gx_, gy_, gz_;
+  float gx_, gy_, gz_;
 };
 
 };  // namespace Drivers
-#endif // MPU6050_DRV_H
+#endif  // MPU6050_DRV_H

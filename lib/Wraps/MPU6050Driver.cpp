@@ -8,8 +8,6 @@
 #include "MPU6050Driver.h"
 
 // --- Library Includes ---
-#include <I2Cdev.h>
-#include <MPU6050.h>
 #include <Wire.h>
 #include <math.h> // For fmod, atan2, sqrt, M_PI
 #include <stdio.h>   // For snprintf
@@ -23,12 +21,7 @@ MPU6050Driver::MPU6050Driver(const MPU6050Setup& setup)
       setup_(setup),
       gx_(0), gy_(0), gz_(0) {
   memset(infoBuf_, 0, sizeof(infoBuf_));
-  
-  if (setup.wire_ == nullptr) {
-    mpu_ = new MPU6050(setup.i2cAddr_);
-  } else {
-    mpu_ = new MPU6050(setup.i2cAddr_, setup.wire_);
-  }
+  mpu_ = new MPU6050(*setup_.wire_);
 }
 
 // --- Deconstructor ---
@@ -39,23 +32,11 @@ MPU6050Driver::~MPU6050Driver() {
 // --- BaseDriver Implementation ---
 
 bool MPU6050Driver::init() {
-  mpu_->initialize();
-
-  if (!mpu_->testConnection()) {
-    initSuccess_ = false;
-    return false;
-  }
-
-  // Set all 6 offsets from setup
-  mpu_->setXAccelOffset(setup_.offsets_[0]);
-  mpu_->setYAccelOffset(setup_.offsets_[1]);
-  mpu_->setZAccelOffset(setup_.offsets_[2]);
-  mpu_->setXGyroOffset(setup_.offsets_[3]);
-  mpu_->setYGyroOffset(setup_.offsets_[4]);
-  mpu_->setZGyroOffset(setup_.offsets_[5]);
-
+  mpu_->begin();
+  mpu_->calcGyroOffsets(true);
   initSuccess_ = true;
   update(); // Perform an initial read
+  mpu_->zeroAngles();
   return true;
 }
 
@@ -72,9 +53,14 @@ const char* MPU6050Driver::getInfo() {
 
 void MPU6050Driver::update() {
   if (!initSuccess()) return;
+
+  mpu_->update();
   
   // Read all 6-axis raw motion data
-  mpu_->getRotation(&gx_, &gy_, &gz_);
+  gz_ = mpu_->getAngleZ();
+  gy_ = mpu_->getAngleY();
+  gx_ = mpu_->getAngleX();
+
 }
 
 // --- Static Angle Helpers ---
@@ -100,5 +86,4 @@ float MPU6050Driver::getAngleDifference_rad(float angle1, float angle2) {
   }
   return diff;
 }
-
 };  // namespace Drivers

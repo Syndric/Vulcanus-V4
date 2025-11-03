@@ -31,7 +31,7 @@ class DipSwitch4BitSetup : public Classes::BaseSetup {
   /// @brief A reference to the Mux Manager to read from.
   InputMuxManager& inputMux_;
 
-  /// @brief The 4 channels to read (index 0=Bit0/LSB, index 3=Bit3/MSB)
+  /// @brief The 4 channels to read (index 0=MSB, index 3=LSB)
   const std::array<uint8_t, 4> channels_;
 };
 

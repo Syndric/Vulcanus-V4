@@ -76,6 +76,7 @@ void CD74HC4067Driver::setChannel(uint8_t channel) {
   for (int i = 0; i < 4; i++) {
     digitalWrite(setup_.sPins_[i], bitRead(channel, i));
   }
+  delayMicroseconds(10);
 }
 
 };  // namespace Drivers
