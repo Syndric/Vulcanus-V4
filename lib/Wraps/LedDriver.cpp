@@ -24,11 +24,17 @@ bool LEDDriver::init() {
     return true; // Assume initialization is always successful
 }
 
-void LEDDriver::setLed(LEDInfo& info) {
+void LEDDriver::setLed(LEDInfo info) {
     // Safety check to avoid writing out of bounds
     if (info.index_ < setup_.numLeds_) {
         // Set the color in the memory buffer
         leds_[info.index_] = CRGB(info.r_, info.g_, info.b_);
+    }
+}
+
+void LEDDriver::setAll(LEDInfo info) {
+    for(uint16_t i = 0; i < setup_.numLeds_; i++) {
+        leds_[i] = CRGB(info.r_, info.g_, info.b_);
     }
 }
 

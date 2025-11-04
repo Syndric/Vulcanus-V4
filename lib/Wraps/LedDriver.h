@@ -51,7 +51,9 @@ namespace Drivers {
       * @note Call update() to push changes to the strip.
       * @param info LEDInfo object containing index and RGB values.
       */
-    void setLed(LEDInfo& info);
+    void setLed(LEDInfo info);
+
+    void setAll(LEDInfo info);
 
     private:
     const LEDSetup setup_; // Stores the configuration
