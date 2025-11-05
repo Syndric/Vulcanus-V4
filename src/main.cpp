@@ -9,12 +9,16 @@
 
 // --- Include Strategy & Subroutine Headers ---
 // We need these to define the strategy objects
+#include <functional>
+
+#include "LineEscapeRoutine.h"
+#include "MainMenu.h"
 #include "StationaryTrackingRoutine.h"  // Our first concrete routine
 #include "SubroutineManager.h"
 #include "SumoSubroutine.h"  // The "glue" object
 #include "YummyPushRoutine.h"
-#include "LineEscapeRoutine.h"
-
+#include "EmptyRoutine.h"
+#include "NormalPushRoutine.h"
 
 // ====================================================================
 // ## 3. Instantiate All Driver and Manager Objects ##
@@ -24,6 +28,7 @@
 CD74HC4067Driver muxDriver(muxSetup);
 InputMuxManager inputMux(inputMuxSetup);
 DipSwitch4BitManager dipSwitch(dipSwitchSetup);
+ButtonManager button(buttonSetup);
 JsumoDistanceManager distSensors(distSetup);
 LineSensorManager lineSensors(lineSetup);
 
@@ -42,6 +47,13 @@ Servo servo3;
 unsigned long lastPrintTime = 0;
 const long PRINT_INTERVAL_MS = 100;
 
+// --- NEW: Driver Update Timers ---
+unsigned long lastSensorUpdateTime = 0;
+const long SENSOR_UPDATE_INTERVAL_MS = 10;  // 10ms for most sensors
+
+unsigned long lastLedUpdateTime = 0;
+const long LED_UPDATE_INTERVAL_MS = 100;    // 100ms for LEDs
+
 // ====================================================================
 // ## 3b. Instantiate Strategy Objects ##
 // ====================================================================
@@ -51,26 +63,35 @@ const long PRINT_INTERVAL_MS = 100;
 // that we can pass to every routine.
 // **NOTE**: This requires SumoSetup.h to be updated
 // (see notes after this file)
-SumoSetup sumoSetup(muxDriver, inputMux, dipSwitch, distSensors, lineSensors,
-                    motor1, motor2, imu, leds);
+SumoSetup sumoSetup(muxDriver, inputMux, dipSwitch, button, distSensors,
+                    lineSensors, motor1, motor2, imu, leds);
 
 // --- 2. Create the Subroutine Manager ---
 BaseSetup strategyManagerSetup("strategyManager");
 SubroutineManager strategyManager(strategyManagerSetup);
 
-BaseSetup lineSetupBase("LineEscape");
-Classes::LineEscapeRoutine lineEscape(lineSetupBase, sumoSetup);
-
-
 // --- 3. Create all concrete routines ---
 // We pass the same sumoSetup object to every routine.
-// BaseSetup trackRoutineSetup("StationaryTrack");
-// StationaryTrackingRoutine stationaryTrackRoutine(trackRoutineSetup, sumoSetup);
+
+BaseSetup trackRoutineSetup("StationaryTrack");
+StationaryTrackingRoutine stationaryTrackRoutine(trackRoutineSetup, sumoSetup);
+
+BaseSetup lineSetupBase("LineEscape");
+Classes::LineEscapeRoutine lineEscape(lineSetupBase, sumoSetup);
 
 BaseSetup yummySetup("YummyPush");
 YummyPushRoutine yummyRoutine(yummySetup, sumoSetup);
 
+BaseSetup normalSetup("NormalPush");
+NormalPushRoutine normalRoutine(normalSetup, sumoSetup);
 
+BaseSetup mainMenuSetup("Main Menu");
+MainMenu menu(mainMenuSetup, sumoSetup);
+
+BaseSetup postProgramSetup("Post Program");
+EmptyRoutine postProgram(postProgramSetup, sumoSetup);
+
+void addFunctions(uint8_t val);
 // --- (Add more routines here as you make them) ---
 // BaseSetup attackRoutineSetup("Attack");
 // AttackRoutine attackRoutine(attackRoutineSetup, sumoSetup);
@@ -99,6 +120,9 @@ void setup() {
   dipSwitch.init();
   Serial.println(dipSwitch.getInfo());
 
+  button.init();
+  Serial.println(button.getInfo());
+
   distSensors.init();
   Serial.println(distSensors.getInfo());
 
@@ -126,25 +150,13 @@ void setup() {
   Serial.println("--- Hardware Initialization Complete. ---");
 
   // --- NEW: Initialize and Configure Strategy ---
-  Serial.println("--- Initializing Strategy ---");
+  Serial.println("--- Initializing Main Menu ---");
 
-  // 1. Add routines to the manager IN ORDER
-  // This is your main "strategy"
-  // strategyManager.add(&stationaryTrackRoutine);
-  strategyManager.add(&yummyRoutine);
-  // strategyManager.add(&attackRoutine); // Next, it would attack
-  // ... etc.
-
-  // --- Line interrupt, detect white line and escape ---
-strategyManager.setLineProgram(&lineEscape);
-strategyManager.setLineDetectCallback([&]() {
-  return lineSensors.getValue(LineSensor::LEFT_TOP) ||
-         lineSensors.getValue(LineSensor::RIGHT_TOP) ||
-         lineSensors.getValue(LineSensor::BACK);
-});
-
+  // 1. Add menu
+  strategyManager.add(&menu);
 
   // 2. Initialize the manager (which inits all its routines)
+  menu.setCallback(addFunctions);
   if (strategyManager.init()) {
     Serial.println("SubroutineManager initialized successfully.");
   } else {
@@ -167,37 +179,46 @@ strategyManager.setLineDetectCallback([&]() {
 // ====================================================================
 
 void loop() {
-  // --- 1. Call Update on All Active Drivers ---
+  // Get the current time once at the start of the loop
+  unsigned long currentTime = millis();
+
+  // --- 1. Call Update on All Active Drivers (Timed) ---
+
+  // --- 1a. 10ms Sensor Update Group ---
   // This is CRITICAL. Subroutines depend on these managers
   // having fresh data from the sensors.
-  imu.update();       // Reads new data from IMU
-  inputMux.update();  // Reads all 16 channels
-  leds.update();      // Pushes buffered LED data to the strip
+  if (currentTime - lastSensorUpdateTime >= SENSOR_UPDATE_INTERVAL_MS) {
+    lastSensorUpdateTime = currentTime;
 
-  // These managers read from InputMux's state
-  dipSwitch.update();
-  distSensors.update();
-  lineSensors.update();
+    imu.update();       // Reads new data from IMU
+    inputMux.update();  // Reads all 16 channels
+
+    // These managers read from InputMux's state
+    dipSwitch.update();
+    button.update();
+    distSensors.update();
+    lineSensors.update();
+  }
+
+  // --- 1b. 100ms LED Update Group ---
+  if (currentTime - lastLedUpdateTime >= LED_UPDATE_INTERVAL_MS) {
+    lastLedUpdateTime = currentTime;
+    leds.update();  // Pushes buffered LED data to the strip
+  }
+
 
   // --- 2. Run the Strategy ---
   // This ONE line replaces all your old test code.
   // It will call start(), execute(), and stop() on the
   // correct routines at the correct time.
+  // NOTE: This runs *every loop* to be as responsive as possible,
+  // using the latest data fetched by the timed updaters.
   strategyManager.run();
-
-  // --- 3. (Optional) Control non-strategy actuators ---
-  // The servos aren't part of the strategy (yet),
-  // so we can still run their test code.
-  float sweep = (sin(millis() / 2000.0) + 1.0) / 2.0;
-  int servoPos = (int)(sweep * 180);
-  servo1.write(servoPos);
-  servo2.write(180 - servoPos);
-  servo3.write(90);
 
   // --- 4. Test Sensors (Periodic) ---
   // This debug printout is still very useful.
-  if (millis() - lastPrintTime >= PRINT_INTERVAL_MS) {
-    lastPrintTime = millis();
+  if (currentTime - lastPrintTime >= PRINT_INTERVAL_MS) {
+    lastPrintTime = currentTime;
 
     Serial.println("--- Sensor Readout ---");
 
@@ -212,6 +233,10 @@ void loop() {
       Serial.print(" (CHANGED!)");
     }
     Serial.println();
+
+    // Test Button
+    Serial.print("Button: ");
+    Serial.println(inputMux.getValue(MUX_BUTTON));
 
     // Test Line Sensors
     Serial.print("Line Sensors (L, R, B): ");
@@ -232,5 +257,24 @@ void loop() {
     // Test IMU
     Serial.print("IMU Gyro (z): ");
     Serial.println(imu.getZ());
+  }
+}
+
+
+void addFunctions(uint8_t val) {
+  switch (val) {
+    case 0:
+      strategyManager.add(&stationaryTrackRoutine);
+      break;
+    case 1:
+      strategyManager.add(&yummyRoutine);
+      strategyManager.add(&lineEscape);
+      strategyManager.setLineProgram(&lineEscape);
+      break;
+    case 2:
+      strategyManager.add(&normalRoutine);
+      strategyManager.add(&lineEscape);
+      strategyManager.setLineProgram(&lineEscape);
+      break;
   }
 }

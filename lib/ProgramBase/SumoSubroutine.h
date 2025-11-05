@@ -4,13 +4,14 @@
 
 // --- Include all driver and manager headers ---
 #include "CD74HC4067Driver.h"
-#include "InputMux.h"
 #include "DipSwitch4Bit.h"
+#include "InputMux.h"
 #include "JsumoDistance.h"
+#include "LEDDriver.h"
 #include "LineSensor.h"
 #include "MPU6050Driver.h"
 #include "TB67H420FTGDriver.h"
-#include "LEDDriver.h"
+#include "ButtonManager.h"
 
 namespace Classes {
 /**
@@ -21,53 +22,52 @@ namespace Classes {
  * by reference to every SumoSubroutine.
  */
 class SumoSetup {
-public:
-    ~SumoSetup() = default;
-    SumoSetup() = delete; 
+ public:
+  ~SumoSetup() = default;
+  SumoSetup() = delete;
 
-    /**
-     * @brief Constructor for the SumoSetup dependency injection container.
-     * * Since all class members are references, they must be initialized
-     * in the member initializer list. This constructor accepts references
-     * to all required driver and manager instances.
-     */
-    SumoSetup(
-        Drivers::CD74HC4067Driver& muxDrive_in,
-        Managers::InputMuxManager& inputMux_in,
-        Managers::DipSwitch4BitManager& dipSwitch_in,
-        Managers::JsumoDistanceManager& distSensors_in,
-        Managers::LineSensorManager& lineSensors_in,
-        Drivers::TB67H420FTGDriver& motor1_in,
-        Drivers::TB67H420FTGDriver& motor2_in,
-        Drivers::MPU6050Driver& imu_in,
-        Drivers::LEDDriver& leds_in
-    ) :
-        muxDrive(muxDrive_in),
+  /**
+   * @brief Constructor for the SumoSetup dependency injection container.
+   * * Since all class members are references, they must be initialized
+   * in the member initializer list. This constructor accepts references
+   * to all required driver and manager instances.
+   */
+  SumoSetup(Drivers::CD74HC4067Driver& muxDrive_in,
+            Managers::InputMuxManager& inputMux_in,
+            Managers::DipSwitch4BitManager& dipSwitch_in,
+            Managers::ButtonManager& button_in,
+            Managers::JsumoDistanceManager& distSensors_in,
+            Managers::LineSensorManager& lineSensors_in,
+            Drivers::TB67H420FTGDriver& motor1_in,
+            Drivers::TB67H420FTGDriver& motor2_in,
+            Drivers::MPU6050Driver& imu_in, Drivers::LEDDriver& leds_in)
+      : muxDrive(muxDrive_in),
         inputMux(inputMux_in),
         dipSwitch(dipSwitch_in),
+        button(button_in),
         distSensors(distSensors_in),
         lineSensors(lineSensors_in),
         motor1(motor1_in),
         motor2(motor2_in),
         imu(imu_in),
-        leds(leds_in)
-    {
-        // Constructor body is empty, as all initialization
-        // is handled in the initializer list above.
-    }
+        leds(leds_in) {
+    // Constructor body is empty, as all initialization
+    // is handled in the initializer list above.
+  }
 
-    // --- Mux Stack ---
-    Drivers::CD74HC4067Driver& muxDrive;
-    Managers::InputMuxManager& inputMux;
-    Managers::DipSwitch4BitManager& dipSwitch;
-    Managers::JsumoDistanceManager& distSensors;
-    Managers::LineSensorManager& lineSensors;
+  // --- Mux Stack ---
+  Drivers::CD74HC4067Driver& muxDrive;
+  Managers::InputMuxManager& inputMux;
+  Managers::DipSwitch4BitManager& dipSwitch;
+  Managers::ButtonManager& button;
+  Managers::JsumoDistanceManager& distSensors;
+  Managers::LineSensorManager& lineSensors;
 
-    // --- Standalone Drivers ---
-    Drivers::TB67H420FTGDriver& motor1;
-    Drivers::TB67H420FTGDriver& motor2;
-    Drivers::MPU6050Driver& imu;
-    Drivers::LEDDriver& leds;
+  // --- Standalone Drivers ---
+  Drivers::TB67H420FTGDriver& motor1;
+  Drivers::TB67H420FTGDriver& motor2;
+  Drivers::MPU6050Driver& imu;
+  Drivers::LEDDriver& leds;
 };
 
 /**
@@ -89,9 +89,9 @@ class SumoSubroutine : public BaseSubroutine {
    */
   SumoSubroutine(const BaseSetup& baseSetup, const SumoSetup& sumoSetup)
       : BaseSubroutine(baseSetup),  // Call parent constructor
-        m_sumoSetup(sumoSetup),      // Store reference to managers
-        m_isFinished(false)          // Default to not-finished
-  {}
+        m_sumoSetup(sumoSetup),     // Store reference to managers
+        m_isFinished(false),
+        m_lineInterrupt(false) {}
 
   /// @brief Default deconstructor
   virtual ~SumoSubroutine() = default;
@@ -119,6 +119,8 @@ class SumoSubroutine : public BaseSubroutine {
    * Concrete classes will set m_isFinished = true; when they are done.
    */
   virtual bool isFinished() override { return m_isFinished; }
+  
+  virtual bool isInterrupt() override { return m_lineInterrupt; }
 
   // --- Pure Virtual Functions (must be implemented by concrete classes) ---
 
@@ -135,7 +137,7 @@ class SumoSubroutine : public BaseSubroutine {
    * @brief Resets the routine's state so it can run again.
    * A default implementation is provided that just resets the 'finished' flag.
    */
-  virtual void reset() override { m_isFinished = false; }
+  virtual void reset() override { m_isFinished = false; m_lineInterrupt = false; }
 
  protected:
   /**
@@ -151,6 +153,11 @@ class SumoSubroutine : public BaseSubroutine {
    * method when their task is complete.
    */
   bool m_isFinished;
+
+  /**
+   * @brief Tracks line interrupt.
+   */
+  bool m_lineInterrupt;
 };
 };  // namespace Classes
 

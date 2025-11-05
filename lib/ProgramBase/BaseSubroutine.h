@@ -52,6 +52,12 @@ class BaseSubroutine : public BaseClass {
    */
   virtual bool isFinished() = 0;
 
+  /**
+   * @brief Checked by the manager to see if this routine needs to be interrupted.
+   * @return true if the routine has completed its task, false otherwise.
+   */
+  virtual bool isInterrupt() = 0;
+
   // --- We still need to implement the pure virtual functions from BaseClass ---
 
   /**

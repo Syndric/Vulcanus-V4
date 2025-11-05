@@ -31,8 +31,8 @@ class LineEscapeRoutine : public SumoSubroutine {
     stage_ = 0;
     stage_start_ms_ = millis();
     // Immediate reaction: start backing up
-    m_sumoSetup.motor1.backward(80);
-    m_sumoSetup.motor2.backward(80);
+    m_sumoSetup.motor1.backward(20);
+    m_sumoSetup.motor2.backward(20);
   }
 
   void execute() override {
@@ -45,25 +45,22 @@ class LineEscapeRoutine : public SumoSubroutine {
 
     switch (stage_) {
       case 0: {
-        // back up for ~200ms
-        if (millis() - stage_start_ms_ >= 200) {
+        // back up for ~750ms
+        if (millis() - stage_start_ms_ >= 750) {
           stage_ = 1;
           stage_start_ms_ = millis();
-          // pivot away (right pivot)
-          m_sumoSetup.motor1.forward(65);
-          m_sumoSetup.motor2.backward(65);
         }
         break;
       }
       case 1: {
-        // keep pivoting; once line no longer seen for ~150ms, finish
-        if (!line_white && (millis() - stage_start_ms_ >= 150)) {
+        // keep pivoting
+        if (millis() - stage_start_ms_ >= 400) {
           stage_ = 2;
           // fallthrough to stage 2 stop on next loop
         } else {
           // keep pivoting
-          m_sumoSetup.motor1.forward(65);
-          m_sumoSetup.motor2.backward(65);
+          m_sumoSetup.motor1.forward(10);
+          m_sumoSetup.motor2.backward(10);
         }
         break;
       }

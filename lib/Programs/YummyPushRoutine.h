@@ -45,40 +45,56 @@ class YummyPushRoutine : public SumoSubroutine {
     int16_t m2 = 0;
 
     bool isOnGround =
-        m_sumoSetup.lineSensors.getValue(Managers::LineSensor::LEFT_TOP) < 100 ||
-        m_sumoSetup.lineSensors.getValue(Managers::LineSensor::RIGHT_TOP) < 100 ||
-        m_sumoSetup.lineSensors.getValue(Managers::LineSensor::BACK) < 100;
+        m_sumoSetup.lineSensors.getValue(Managers::LineSensor::LEFT_TOP) >
+            200 &&
+        m_sumoSetup.lineSensors.getValue(Managers::LineSensor::RIGHT_TOP) >
+            200 &&
+        m_sumoSetup.lineSensors.getValue(Managers::LineSensor::BACK) > 200;
+
+    if (!isOnGround) {
+      /*m_lineInterrupt = true;
+      stop();*/
+      m_isFinished = true;
+      stop();
+      return;
+    }
+
+    if(m_sumoSetup.button.wasPressed()) {
+      m_isFinished = true;
+      stop();
+      return;
+    }
 
     // --- Decision tree ---
     if (left && middle && right) {
       // All sensors — opponent dead center, go full push
-      m1 = 100;
-      m2 = 100;
+      m1 = 255;
+      m2 = 255;
       setLed(255, 0, 0);  // red
     } else if (left && middle) {
       // Left + middle — push left bias
-      m1 = 80;
-      m2 = 100;
+      m1 = 10;
+      m2 = 20;
       setLed(255, 128, 0);  // orange
     } else if (right && middle) {
       // Right + middle — push right bias
-      m1 = 100;
-      m2 = 80;
+      m1 = 20;
+      m2 = 10;
       setLed(255, 128, 0);  // orange
     } else if (middle) {
       // Center only — straight push
-      m1 = 100;
-      m2 = 100;
+      m1 = 20;
+      m2 = 20;
       setLed(0, 255, 0);  // green
     } else if (left) {
       // Left only — arc left to re-center
-      m1 = 60;
-      m2 = 100;
+      m1 = 0;
+      m2 = 10;
       setLed(0, 0, 255);  // blue
     } else if (right) {
       // Right only — arc right to re-center
-      m1 = 100;
-      m2 = 60;
+      m1 = 10;
+      m2 = 0;
       setLed(0, 0, 255);  // blue
     } else {
       // None detected — stop and wait
@@ -87,14 +103,9 @@ class YummyPushRoutine : public SumoSubroutine {
       setLed(255, 255, 0);  // yellow = idle
     }
 
-    /*if(!isOnGround) {
-      m1 = 0;
-      m2 = 0;
-    }*/
-
     // Clamp to ±100
-    m1 = constrain(m1, -100, 100);
-    m2 = constrain(m2, -100, 100);
+    m1 = constrain(m1, -255, 255);
+    m2 = constrain(m2, -255, 255);
 
     driveMotors(m1, m2);
   }
@@ -111,14 +122,14 @@ class YummyPushRoutine : public SumoSubroutine {
     else if (m1 < 0)
       m_sumoSetup.motor1.backward(-m1);
     else
-      m_sumoSetup.motor1.coast();
+      m_sumoSetup.motor1.brake();
 
     if (m2 > 0)
       m_sumoSetup.motor2.forward(m2);
     else if (m2 < 0)
       m_sumoSetup.motor2.backward(-m2);
     else
-      m_sumoSetup.motor2.coast();
+      m_sumoSetup.motor2.brake();
   }
 
   void setLed(uint8_t r, uint8_t g, uint8_t b) {

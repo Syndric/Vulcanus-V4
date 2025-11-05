@@ -14,6 +14,7 @@
 #include "MPU6050Driver.h"
 #include "TB67H420FTGDriver.h"
 #include "LEDDriver.h"
+#include "ButtonManager.h"
 
 using namespace Classes;
 using namespace Drivers;
@@ -103,6 +104,11 @@ InputMuxSetup inputMuxSetup("inputMux", muxDriver, channelModes);
 extern Managers::InputMuxManager inputMux; 
 DipSwitch4BitSetup dipSwitchSetup("dipSwitch", inputMux, 
     MUX_SWITCH_1, MUX_SWITCH_2, MUX_SWITCH_3, MUX_SWITCH_4);
+
+// 2.3.1 Button Manager
+// Forward declare buttonManager for the setup object
+extern Managers::ButtonManager singleButton; 
+ButtonManagerSetup buttonSetup("button", inputMux, MUX_BUTTON);
 
 // 2.4. Jsumo Distance Manager (uses 3 of the 5 dist channels)
 JsumoDistanceSetup distSetup("distSensors", inputMux,

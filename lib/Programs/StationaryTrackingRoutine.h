@@ -51,9 +51,6 @@ class StationaryTrackingRoutine : public SumoSubroutine {
 
  private:
   // --- Routine-Specific Members ---
-
-  /// @brief The heading (in degrees) when the routine started.
-  float m_startHeading;
 };
 
 }  // namespace Classes
