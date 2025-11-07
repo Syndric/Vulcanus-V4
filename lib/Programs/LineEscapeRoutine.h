@@ -54,13 +54,13 @@ class LineEscapeRoutine : public SumoSubroutine {
       }
       case 1: {
         // keep pivoting
-        if (millis() - stage_start_ms_ >= 400) {
+        if (millis() - stage_start_ms_ >= 300) {
           stage_ = 2;
           // fallthrough to stage 2 stop on next loop
         } else {
           // keep pivoting
-          m_sumoSetup.motor1.forward(10);
-          m_sumoSetup.motor2.backward(10);
+          m_sumoSetup.motor1.forward(5);
+          m_sumoSetup.motor2.backward(5);
         }
         break;
       }

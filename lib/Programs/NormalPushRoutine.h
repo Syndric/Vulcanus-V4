@@ -70,18 +70,18 @@ class NormalPushRoutine : public SumoSubroutine {
     // --- Decision tree ---
     if (left && middle && right) {
       // All sensors — opponent dead center, go full push
-      m1 = 255;
-      m2 = 255;
+      m1 = 30;
+      m2 = 30;
       setLed(255, 0, 0);  // red
     } else if (left && middle) {
       // Left + middle — push left bias
-      m1 = 10;
-      m2 = 20;
+      m1 = 5;
+      m2 = 10;
       setLed(255, 128, 0);  // orange
     } else if (right && middle) {
       // Right + middle — push right bias
-      m1 = 20;
-      m2 = 10;
+      m1 = 10;
+      m2 = 5;
       setLed(255, 128, 0);  // orange
     } else if (middle) {
       // Center only — straight push

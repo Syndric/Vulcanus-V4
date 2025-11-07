@@ -268,8 +268,8 @@ void addFunctions(uint8_t val) {
       break;
     case 1:
       strategyManager.add(&yummyRoutine);
-      strategyManager.add(&lineEscape);
-      strategyManager.setLineProgram(&lineEscape);
+      /*strategyManager.add(&lineEscape);
+      strategyManager.setLineProgram(&lineEscape);*/
       break;
     case 2:
       strategyManager.add(&normalRoutine);
