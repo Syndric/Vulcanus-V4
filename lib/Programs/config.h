@@ -2,8 +2,8 @@
 #define CONFIG_H
 #include "BaseSubroutine.h"
 #include <Arduino.h>
-#include <Wire.h>          // For I2C (MPU6050)
-#include <ESP32Servo.h>    // For Servos
+#include <Wire.h>     // For I2C (MPU6050)
+// #include <ESP32Servo.h>  // No longer needed here, ServoManager.h includes it
 
 // --- Include all driver and manager headers ---
 #include "CD74HC4067Driver.h"
@@ -15,6 +15,7 @@
 #include "TB67H420FTGDriver.h"
 #include "LEDDriver.h"
 #include "ButtonManager.h"
+#include "ServoManager.h" // <-- ADDED
 
 using namespace Classes;
 using namespace Drivers;
@@ -31,9 +32,9 @@ using namespace Managers;
 #define MUX_S3_PIN 26
 #define MUX_SIG_PIN 32 // This pin must be an INPUT and an ADC-capable pin
 
-#define SERVO_1_PIN 13
+#define SERVO_1_PIN 33
 #define SERVO_2_PIN 14
-#define SERVO_3_PIN 33
+#define SERVO_3_PIN 13
 
 // --- 1b. Mux Channel Assignments from User ---
 #define MUX_SWITCH_1 0
@@ -65,7 +66,7 @@ using namespace Managers;
 #define MOTOR2_PWM_PIN  4
 
 // (Pin is hardcoded in LEDDriver.cpp per user)
-#define NUM_LEDS 4     // Total number of LEDs in the strip
+#define NUM_LEDS 4      // Total number of LEDs in the strip
 
 
 // ====================================================================
@@ -86,9 +87,9 @@ std::array<ChannelMode, 16> channelModes = {
     ChannelMode::ANALOG_RAW,        // CH 5: LINE 2
     ChannelMode::DIGITAL_RAW,       // CH 6: DIST 1
     ChannelMode::DIGITAL_RAW,       // CH 7: DIST 2
-    ChannelMode::UNUSED,       // CH 8: DIST 4
+    ChannelMode::UNUSED,            // CH 8: DIST 4
     ChannelMode::DIGITAL_RAW,       // CH 9: DIST 3
-    ChannelMode::UNUSED,       // CH 10: DIST 5
+    ChannelMode::UNUSED,            // CH 10: DIST 5
     ChannelMode::ANALOG_RAW,        // CH 11: LINE 3
     ChannelMode::UNUSED,            // CH 12: LINE 4 (Unused by LineSensorManager)
     ChannelMode::DIGITAL_DEBOUNCED, // CH 13: BUTTON
@@ -136,5 +137,12 @@ MPU6050Setup imuSetup("imu", &Wire);
 
 // 2.8. LED Driver
 LEDSetup ledSetup(NUM_LEDS);
+
+// 2.9. Servo Manager
+// Create a vector of the pins, using the order you want for
+// index 0, 1, and 2.
+std::vector<uint8_t> servoPins = {SERVO_1_PIN, SERVO_2_PIN, SERVO_3_PIN};
+ServoManagerSetup servoSetup("servos", servoPins);
+
 
 #endif

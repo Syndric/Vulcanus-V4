@@ -24,15 +24,18 @@ TB67H420FTGDriver motor2(motor2Setup);
 MPU6050Driver imu(imuSetup);
 LEDDriver leds(ledSetup);
 
-// --- Non-Driver Objects (Servos) ---
-Servo servo1;
-Servo servo2;
-Servo servo3;
+// --- Servo Manager ---
+ServoManager servoManager(servoSetup);
 
 
 // Informer (for periodic printing)
 unsigned long lastPrintTime = 0;
 const long PRINT_INTERVAL_MS = 100;
+
+// Servo Test Globals
+unsigned long lastServoTestTime = 0;
+const long SERVO_TEST_INTERVAL = 2000; // 2 seconds
+int servoTestAngle = 0;
 
 
 // ====================================================================
@@ -73,13 +76,17 @@ void setup() {
     Serial.println(imu.getInfo());
 
     leds.init();
-    Serial.println(leds.getInfo()); // This now works!
+    Serial.println(leds.getInfo());
 
-    // Init Servos
-    servo1.attach(SERVO_1_PIN);
-    servo2.attach(SERVO_2_PIN);
-    servo3.attach(SERVO_3_PIN);
-    Serial.println("Servos attached.");
+    // Init Servo Manager
+    servoManager.init();
+    Serial.println(servoManager.getInfo());
+
+    // Write initial servo positions
+    servoManager.writeAngle(0, servoTestAngle);
+    servoManager.writeAngle(1, 180 - servoTestAngle);
+    servoManager.writeAngle(2, 90);
+    lastServoTestTime = millis(); // Set timer
 
     Serial.println("--- Initialization Complete. Starting loop. ---");
     lastPrintTime = millis();
@@ -92,10 +99,10 @@ void setup() {
 
 void loop() {
     // --- 1. Call Update on All Active Drivers ---
-    // (Passive drivers like motors and muxDriver have empty updates)
     imu.update();           // Reads new data from IMU
     inputMux.update();      // Reads all 16 channels, handles debounce/edge-detect
     leds.update();          // Pushes buffered LED data to the strip
+    servoManager.update();  // Included for completeness (is empty)
 
     // These managers read from InputMux's state, so call update() after it
     dipSwitch.update();
@@ -105,35 +112,47 @@ void loop() {
 
     // --- 2. Test Actuators (Continuous) ---
     
-    // Make motors sweep back and forth
-    // Creates a sine wave between 0.0 and 1.0
+    // Creates a sine wave between 0.0 and 1.0 for motors
     float speedFraction = (sin(millis() / 2000.0) + 1.0) / 2.0; 
     
+    // Make motors sweep back and forth
     if (speedFraction > 0.5) {
-        // Map (0.5 -> 1.0) to (0 -> 255)
         uint8_t fwdSpeed = (speedFraction - 0.5) * 2 * 255;
         motor1.forward(fwdSpeed);
-        motor2.backward(fwdSpeed); // Run motor 2 in reverse for a spin test
+        motor2.backward(fwdSpeed);
     } else {
-        // Map (0.0 -> 0.5) to (255 -> 0)
         uint8_t revSpeed = (0.5 - speedFraction) * 2 * 255;
         motor1.backward(revSpeed);
-        motor2.forward(revSpeed); // Run motor 2 in reverse for a spin test
+        motor2.forward(revSpeed);
     }
     
-    // Make servos sweep
-    int servoPos = (int)(speedFraction * 180);
-    servo1.write(servoPos);
-    servo2.write(180 - servoPos);
-    servo3.write(90); // Keep one static for testing
+    // **Simple 0/180 Servo Test**
+    if (millis() - lastServoTestTime >= SERVO_TEST_INTERVAL) {
+        lastServoTestTime = millis();
+
+        // Toggle the angle
+        if (servoTestAngle == 0) {
+            servoTestAngle = 180;
+        } else {
+            servoTestAngle = 0;
+        }
+
+        Serial.print("--- SERVO TEST: Writing angle ");
+        Serial.println(servoTestAngle);
+
+        // Write the new angle to the servos
+        servoManager.writeAngle(0, servoTestAngle);       // Servo 0 moves to new angle
+        servoManager.writeAngle(1, 180 - servoTestAngle); // Servo 1 does the opposite
+        // Servo 2 stays static
+        // servoManager.writeAngle(2, 90); 
+    }
+
 
     // Make a simple LED Cylon/Scanner effect
     int ledIndex = (millis() / 100) % NUM_LEDS;
-    // Turn off the previous LED
     int prevLedIndex = (ledIndex == 0) ? (NUM_LEDS - 1) : (ledIndex - 1);
     LEDInfo ledOff(prevLedIndex, 0, 0, 0);
     leds.setLed(ledOff);
-    // Turn on the current LED
     LEDInfo ledOn(ledIndex, 255, 0, 0);
     leds.setLed(ledOn);
 
@@ -152,15 +171,15 @@ void loop() {
         }
         Serial.println();
 
-        // Test Mux Button (using InputMux directly)
-        if (inputMux.onPress(MUX_CH_13_BUTTON)) {
+        // Test Mux Button
+        if (inputMux.onPress(MUX_BUTTON)) {
             Serial.println("EVENT: Button PRESSED");
         }
-        if (inputMux.onRelease(MUX_CH_13_BUTTON)) {
+        if (inputMux.onRelease(MUX_BUTTON)) {
             Serial.println("EVENT: Button RELEASED");
         }
         Serial.print("Button State: ");
-        Serial.println(inputMux.isPressed(MUX_CH_13_BUTTON) ? "HIGH" : "LOW");
+        Serial.println(inputMux.isPressed(MUX_BUTTON) ? "HIGH" : "LOW");
 
         // Test Line Sensors
         Serial.print("Line Sensors (L, R, B): ");
@@ -185,5 +204,8 @@ void loop() {
         Serial.print(imu.getY());
         Serial.print(", ");
         Serial.println(imu.getZ());
+        
+        // Print servo info
+        Serial.println(servoManager.getInfo());
     }
 }
