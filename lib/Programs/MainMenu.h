@@ -37,7 +37,6 @@ class MainMenu : public SumoSubroutine {
     if (m_sumoSetup.button.wasPressed()) {
       if (callback_) {
         setLed(0, 255, 0);
-        delay(250);
         callback_(selector);
       }
       m_isFinished = true;

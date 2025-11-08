@@ -5,7 +5,7 @@
 
 #include "SumoSubroutine.h"
 
-#define MOTOR_SCALE 2.5f
+#define MOTOR_SCALE 3.0f
 #define MAX_POWER 255
 namespace Classes {
 
@@ -104,11 +104,11 @@ class NormalPushRoutine : public SumoSubroutine {
     } else if (left_middle && middle) {
       // Left + middle — bias left
       m1 = 30;
-      m2 = 50;
+      m2 = 60;
       setLed(255, 128, 0);  // orange
     } else if (right_middle && middle) {
       // Right + middle — bias right
-      m1 = 50;
+      m1 = 60;
       m2 = 30;
       setLed(255, 128, 0);  // orange
     } else if (middle) {
@@ -119,33 +119,33 @@ class NormalPushRoutine : public SumoSubroutine {
     } else if (left && left_middle) {
       // Far left - strong arc left
       m1 = 10;
-      m2 = 40;
+      m2 = 50;
       setLed(0, 0, 255);  // blue
     } else if (right && right_middle) {
       // Far right - strong arc right
-      m1 = 40;
+      m1 = 50;
       m2 = 10;
       setLed(0, 0, 255);  // blue
     } else if (left_middle) {
       // Gentle left arc
       m1 = 20;
-      m2 = 40;
+      m2 = 50;
       setLed(0, 255, 255);  // cyan
     } else if (right_middle) {
       // Gentle right arc
-      m1 = 40;
+      m1 = 50;
       m2 = 20;
       setLed(0, 255, 255);  // cyan
     } else if (left) {
       // Left only — stationary turn left to face opponent
       // (This is what "turn stationary" means!!!)
-      m1 = -20; // Left motor reverse
-      m2 = 20;  // Right motor forward
+      m1 = -30; // Left motor reverse
+      m2 = 30;  // Right motor forward
       setLed(0, 0, 255);  // blue
     } else if (right) {
       // Right only — stationary turn right to face opponent
-      m1 = 20;  // Left motor forward
-      m2 = -20; // Right motor reverse
+      m1 = 30;  // Left motor forward
+      m2 = -30; // Right motor reverse
       setLed(0, 0, 255);  // blue
     } else {
       // None detected —  move forward slowly to search
