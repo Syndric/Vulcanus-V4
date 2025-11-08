@@ -1,6 +1,6 @@
 /**
  * @file main.cpp
- * @date 11/3/25
+ * @date 11/7/25
  * @author Aldem Pido
  * @brief Main test file for all robot drivers and managers.
  */
@@ -11,7 +11,8 @@
 // ## 3. Instantiate All Driver and Manager Objects ##
 // ====================================================================
 
-// --- Mux Stack ---
+// --- Analog Mux Stack ---
+// These definitions fulfill the 'extern' declarations in config.h
 CD74HC4067Driver muxDriver(muxSetup);
 InputMuxManager inputMux(inputMuxSetup);
 DipSwitch4BitManager dipSwitch(dipSwitchSetup);
@@ -23,10 +24,11 @@ TB67H420FTGDriver motor1(motor1Setup);
 TB67H420FTGDriver motor2(motor2Setup);
 MPU6050Driver imu(imuSetup);
 LEDDriver leds(ledSetup);
-
-// --- Servo Manager ---
 ServoManager servoManager(servoSetup);
 
+// --- I2C Mux Stack ---
+TCA9548ADriver i2cMux(i2cMuxSetup);
+VL53L0XManager tofManager(tofManagerSetup);
 
 // Informer (for periodic printing)
 unsigned long lastPrintTime = 0;
@@ -50,7 +52,12 @@ void setup() {
     // Start I2C
     Wire.begin();
 
-    // Init Mux Stack (order matters: low-level first)
+    // --- Init I2C Mux FIRST ---
+    // (In case any I2C devices like the IMU are on it)
+    i2cMux.init();
+    Serial.println(i2cMux.getInfo());
+
+    // Init Analog Mux Stack (order matters: low-level first)
     muxDriver.init();
     Serial.println(muxDriver.getInfo());
 
@@ -72,7 +79,7 @@ void setup() {
     motor2.init();
     Serial.println(motor2.getInfo());
     
-    imu.init();
+    imu.init(); // Assumes IMU is on the *main* I2C bus
     Serial.println(imu.getInfo());
 
     leds.init();
@@ -81,6 +88,10 @@ void setup() {
     // Init Servo Manager
     servoManager.init();
     Serial.println(servoManager.getInfo());
+
+    // --- Init TOF Manager ---
+    tofManager.init();
+    Serial.println(tofManager.getInfo());
 
     // Write initial servo positions
     servoManager.writeAngle(0, servoTestAngle);
@@ -103,6 +114,9 @@ void loop() {
     inputMux.update();      // Reads all 16 channels, handles debounce/edge-detect
     leds.update();          // Pushes buffered LED data to the strip
     servoManager.update();  // Included for completeness (is empty)
+    
+    // --- NEW ---
+    tofManager.update();    // Reads all TOF sensors via the I2C Mux
 
     // These managers read from InputMux's state, so call update() after it
     dipSwitch.update();
@@ -111,11 +125,8 @@ void loop() {
 
 
     // --- 2. Test Actuators (Continuous) ---
-    
-    // Creates a sine wave between 0.0 and 1.0 for motors
+    // (Motor Sine Wave code remains the same)
     float speedFraction = (sin(millis() / 2000.0) + 1.0) / 2.0; 
-    
-    // Make motors sweep back and forth
     if (speedFraction > 0.5) {
         uint8_t fwdSpeed = (speedFraction - 0.5) * 2 * 255;
         motor1.forward(fwdSpeed);
@@ -126,29 +137,21 @@ void loop() {
         motor2.forward(revSpeed);
     }
     
-    // **Simple 0/180 Servo Test**
+    // (Servo Test code remains the same)
     if (millis() - lastServoTestTime >= SERVO_TEST_INTERVAL) {
         lastServoTestTime = millis();
-
-        // Toggle the angle
         if (servoTestAngle == 0) {
             servoTestAngle = 180;
         } else {
             servoTestAngle = 0;
         }
-
         Serial.print("--- SERVO TEST: Writing angle ");
         Serial.println(servoTestAngle);
-
-        // Write the new angle to the servos
-        servoManager.writeAngle(0, servoTestAngle);       // Servo 0 moves to new angle
-        servoManager.writeAngle(1, 180 - servoTestAngle); // Servo 1 does the opposite
-        // Servo 2 stays static
-        // servoManager.writeAngle(2, 90); 
+        servoManager.writeAngle(0, servoTestAngle);
+        servoManager.writeAngle(1, 180 - servoTestAngle);
     }
 
-
-    // Make a simple LED Cylon/Scanner effect
+    // (LED Cylon code remains the same)
     int ledIndex = (millis() / 100) % NUM_LEDS;
     int prevLedIndex = (ledIndex == 0) ? (NUM_LEDS - 1) : (ledIndex - 1);
     LEDInfo ledOff(prevLedIndex, 0, 0, 0);
@@ -163,7 +166,7 @@ void loop() {
         
         Serial.println("--- Sensor Readout ---");
 
-        // Test DIP Switch
+        // (DIP Switch print code remains the same)
         Serial.print("DIP Switch Value: ");
         Serial.print(dipSwitch.getValue());
         if (dipSwitch.hasChanged()) {
@@ -171,7 +174,7 @@ void loop() {
         }
         Serial.println();
 
-        // Test Mux Button
+        // (Button print code remains the same)
         if (inputMux.onPress(MUX_BUTTON)) {
             Serial.println("EVENT: Button PRESSED");
         }
@@ -181,7 +184,7 @@ void loop() {
         Serial.print("Button State: ");
         Serial.println(inputMux.isPressed(MUX_BUTTON) ? "HIGH" : "LOW");
 
-        // Test Line Sensors
+        // (Line Sensor print code remains the same)
         Serial.print("Line Sensors (L, R, B): ");
         Serial.print(lineSensors.getValue(LineSensor::LEFT_TOP));
         Serial.print(", ");
@@ -189,7 +192,7 @@ void loop() {
         Serial.print(", ");
         Serial.println(lineSensors.getValue(LineSensor::BACK));
 
-        // Test Distance Sensors
+        // (Dist Sensor print code remains the same)
         Serial.print("Dist Sensors (L, M, R): ");
         Serial.print(distSensors.isDetecting(JsumoSensor::LEFT) ? "1" : "0");
         Serial.print(", ");
@@ -197,7 +200,7 @@ void loop() {
         Serial.print(", ");
         Serial.println(distSensors.isDetecting(JsumoSensor::RIGHT) ? "1" : "0");
 
-        // Test IMU
+        // (IMU print code remains the same)
         Serial.print("IMU Gyro (x, y, z): ");
         Serial.print(imu.getX());
         Serial.print(", ");
@@ -205,7 +208,22 @@ void loop() {
         Serial.print(", ");
         Serial.println(imu.getZ());
         
-        // Print servo info
+        // (Servo info print code remains the same)
         Serial.println(servoManager.getInfo());
+
+        // --- NEW: Test TOF Sensors ---
+        Serial.print("TOF Sensors (mm): ");
+        for (size_t i = 0; i < tofManager.getSensorCount(); i++) {
+            uint16_t dist = tofManager.getDistance(i);
+            if (dist >= 8190) { // 8190+ is a timeout/error
+                Serial.print("T/O");
+            } else {
+                Serial.print(dist);
+            }
+            if (i < tofManager.getSensorCount() - 1) {
+                Serial.print(", "); // Add comma between values
+            }
+        }
+        Serial.println(); // Newline at the end
     }
 }
