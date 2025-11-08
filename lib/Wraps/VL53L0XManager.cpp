@@ -50,7 +50,7 @@ bool VL53L0XManager::init() {
         // This is the minimum for "High Speed" mode.
         // It's a trade-off: faster speed for slightly less range/accuracy.
         // Perfect for a sumobot.
-        sensors_[i].setMeasurementTimingBudget(20000);
+        sensors_[i].setMeasurementTimingBudget(30000);
 
         // --- UPDATED: CONFIGURE FAST CONTINUOUS MODE ---
         // Start continuous mode with a 0ms period.

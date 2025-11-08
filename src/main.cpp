@@ -19,6 +19,8 @@
 #include "YummyPushRoutine.h"
 #include "EmptyRoutine.h"
 #include "NormalPushRoutine.h"
+#include "CirclingRoutine.h"
+#include "PreStartRoutine.h"
 
 // ====================================================================
 // ## 3. Instantiate All Driver and Manager Objects ##
@@ -91,6 +93,12 @@ MainMenu menu(mainMenuSetup, sumoSetup);
 BaseSetup postProgramSetup("Post Program");
 EmptyRoutine postProgram(postProgramSetup, sumoSetup);
 
+BaseSetup circlingSetup("CirclingRoutine");
+CirclingRoutine circlingProgram(circlingSetup, sumoSetup);
+
+BaseSetup prestartSetup("Prestart");
+PreStartRoutine prestart(prestartSetup, sumoSetup);
+
 void addFunctions(uint8_t val);
 
 // ====================================================================
@@ -145,10 +153,8 @@ void setup() {
   tof.init();
   Serial.println(tof.getInfo());
 
-  
-
-
-  Serial.println("Servos attached.");
+  servos.init();
+  Serial.println(servos.getInfo());
 
   Serial.println("--- Hardware Initialization Complete. ---");
 
@@ -290,9 +296,16 @@ void addFunctions(uint8_t val) {
       strategyManager.setLineProgram(&lineEscape);*/
       break;
     case 2:
+      strategyManager.add(&prestart);
       strategyManager.add(&normalRoutine);
       strategyManager.add(&lineEscape);
       strategyManager.setLineProgram(&lineEscape);
       break;
+    case 3:
+      strategyManager.add(&prestart);
+      strategyManager.add(&circlingProgram);
+      strategyManager.add(&normalRoutine);
+      strategyManager.add(&lineEscape);
+      strategyManager.setLineProgram(&lineEscape);
   }
 }

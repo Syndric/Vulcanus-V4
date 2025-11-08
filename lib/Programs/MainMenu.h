@@ -20,7 +20,7 @@ class MainMenu : public SumoSubroutine {
 
   virtual ~MainMenu() = default;
 
-  void start() override { SumoSubroutine::reset(); }
+  void start() override { SumoSubroutine::reset(); m_sumoSetup.servos.writeAngle(0,0);}
 
   void execute() override {
     uint8_t selector = m_sumoSetup.dipSwitch.getValue();
