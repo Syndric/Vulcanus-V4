@@ -38,8 +38,6 @@ class PreStartRoutine : public SumoSubroutine {
           stage_ = 1;
           stage_start_ms_ = millis();
           m_sumoSetup.servos.writeAngle(0,180);
-          m_sumoSetup.motor1.forward(50);
-          m_sumoSetup.motor2.forward(50);
           setLed(255, 255, 0);
         }
         break;
