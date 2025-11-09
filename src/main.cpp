@@ -97,7 +97,10 @@ BaseSetup circlingSetup("CirclingRoutine");
 CirclingRoutine circlingProgram(circlingSetup, sumoSetup);
 
 BaseSetup prestartSetup("Prestart");
-PreStartRoutine prestart(prestartSetup, sumoSetup);
+PreStartRoutine prestart(prestartSetup, sumoSetup, false);
+
+BaseSetup prestartLaunchSetup("PrestartLaunch");
+PreStartRoutine prestartLaunch(prestartLaunchSetup, sumoSetup, true);
 
 void addFunctions(uint8_t val);
 
@@ -307,5 +310,12 @@ void addFunctions(uint8_t val) {
       strategyManager.add(&normalRoutine);
       strategyManager.add(&lineEscape);
       strategyManager.setLineProgram(&lineEscape);
+      break;
+    case 4:
+      strategyManager.add(&prestartLaunch);
+      strategyManager.add(&normalRoutine);
+      strategyManager.add(&lineEscape);
+      strategyManager.setLineProgram(&lineEscape);
+      break;
   }
 }

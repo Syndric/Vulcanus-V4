@@ -149,9 +149,9 @@ class NormalPushRoutine : public SumoSubroutine {
       setLed(0, 0, 255);  // blue
     } else {
       // None detected —  move forward slowly to search
-      m1 = 8;
-      m2 = 8;
-      setLed(255, 255, 0);  // yellow = searching
+      m1 = 6;
+      m2 = 6;
+      setLed(255, 255, 0);  //+ yellow = searching
     }
 
     // Clamp to ±100

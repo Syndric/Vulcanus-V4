@@ -14,11 +14,11 @@ class PreStartRoutine : public SumoSubroutine {
  private:
   // --- Constants for Behavior ---
   static constexpr unsigned long START_TIMER = 5000;
-  static constexpr unsigned long START_WAIT = 250;
+  static constexpr unsigned long START_WAIT = 150;
 
  public:
-  PreStartRoutine(const BaseSetup& baseSetup, const SumoSetup& sumoSetup)
-      : SumoSubroutine(baseSetup, sumoSetup) {}
+  PreStartRoutine(const BaseSetup& baseSetup, const SumoSetup& sumoSetup, const bool launch)
+      : SumoSubroutine(baseSetup, sumoSetup), launch(launch) {}
 
   virtual ~PreStartRoutine() = default;
 
@@ -38,6 +38,10 @@ class PreStartRoutine : public SumoSubroutine {
           stage_ = 1;
           stage_start_ms_ = millis();
           m_sumoSetup.servos.writeAngle(0,180);
+          if(launch) {
+            m_sumoSetup.motor1.forward(150);
+            m_sumoSetup.motor2.forward(150);
+          }
           setLed(255, 255, 0);
         }
         break;
@@ -83,6 +87,7 @@ class PreStartRoutine : public SumoSubroutine {
 
   uint8_t stage_ = 0;
   unsigned long stage_start_ms_ = 0;
+  bool launch = false;
 };
 
 }  // namespace Classes
