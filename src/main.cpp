@@ -19,6 +19,8 @@
 #include "YummyPushRoutine.h"
 #include "EmptyRoutine.h"
 #include "NormalPushRoutine.h"
+#include "CirclingRoutine.h"
+#include "PreStartRoutine.h"
 
 // ====================================================================
 // ## 3. Instantiate All Driver and Manager Objects ##
@@ -37,11 +39,11 @@ TB67H420FTGDriver motor1(motor1Setup);
 TB67H420FTGDriver motor2(motor2Setup);
 MPU6050Driver imu(imuSetup);
 LEDDriver leds(ledSetup);
+ServoManager servos(servoSetup);
 
-// --- Non-Driver Objects (Servos) ---
-Servo servo1;
-Servo servo2;
-Servo servo3;
+// --- I2C Mux Stack ---
+TCA9548ADriver i2cMux(i2cMuxSetup);
+VL53L0XManager tof(tofManagerSetup);
 
 // Informer (for periodic printing)
 unsigned long lastPrintTime = 0;
@@ -64,7 +66,7 @@ const long LED_UPDATE_INTERVAL_MS = 100;    // 100ms for LEDs
 // **NOTE**: This requires SumoSetup.h to be updated
 // (see notes after this file)
 SumoSetup sumoSetup(muxDriver, inputMux, dipSwitch, button, distSensors,
-                    lineSensors, motor1, motor2, imu, leds);
+                    lineSensors, motor1, motor2, imu, leds, servos, i2cMux, tof);
 
 // --- 2. Create the Subroutine Manager ---
 BaseSetup strategyManagerSetup("strategyManager");
@@ -91,10 +93,16 @@ MainMenu menu(mainMenuSetup, sumoSetup);
 BaseSetup postProgramSetup("Post Program");
 EmptyRoutine postProgram(postProgramSetup, sumoSetup);
 
+BaseSetup circlingSetup("CirclingRoutine");
+CirclingRoutine circlingProgram(circlingSetup, sumoSetup);
+
+BaseSetup prestartSetup("Prestart");
+PreStartRoutine prestart(prestartSetup, sumoSetup, false);
+
+BaseSetup prestartLaunchSetup("PrestartLaunch");
+PreStartRoutine prestartLaunch(prestartLaunchSetup, sumoSetup, true);
+
 void addFunctions(uint8_t val);
-// --- (Add more routines here as you make them) ---
-// BaseSetup attackRoutineSetup("Attack");
-// AttackRoutine attackRoutine(attackRoutineSetup, sumoSetup);
 
 // ====================================================================
 // ## 4. Arduino setup() Function ##
@@ -109,10 +117,14 @@ void setup() {
 
   // Start I2C
   Wire.begin();
+  Wire.setClock(400000L);
 
   // Init Mux Stack (order matters: low-level first)
   muxDriver.init();
   Serial.println(muxDriver.getInfo());
+
+  i2cMux.init();
+  Serial.println(i2cMux.getInfo());
 
   inputMux.init();
   Serial.println(inputMux.getInfo());
@@ -135,17 +147,17 @@ void setup() {
   motor2.init();
   Serial.println(motor2.getInfo());
 
+  leds.init();
+  Serial.println(leds.getInfo());
+  
   imu.init();
   Serial.println(imu.getInfo());
 
-  leds.init();
-  Serial.println(leds.getInfo());
+  tof.init();
+  Serial.println(tof.getInfo());
 
-  // Init Servos
-  servo1.attach(SERVO_1_PIN);
-  servo2.attach(SERVO_2_PIN);
-  servo3.attach(SERVO_3_PIN);
-  Serial.println("Servos attached.");
+  servos.init();
+  Serial.println(servos.getInfo());
 
   Serial.println("--- Hardware Initialization Complete. ---");
 
@@ -179,85 +191,100 @@ void setup() {
 // ====================================================================
 
 void loop() {
-  // Get the current time once at the start of the loop
-  unsigned long currentTime = millis();
+    // Get the current time once at the start of the loop
+    unsigned long currentTime = millis();
 
-  // --- 1. Call Update on All Active Drivers (Timed) ---
+    // --- 1. Call Update on All Active Drivers (Timed) ---
 
-  // --- 1a. 10ms Sensor Update Group ---
-  // This is CRITICAL. Subroutines depend on these managers
-  // having fresh data from the sensors.
-  if (currentTime - lastSensorUpdateTime >= SENSOR_UPDATE_INTERVAL_MS) {
-    lastSensorUpdateTime = currentTime;
+    // --- 1a. 10ms Sensor Update Group ---
+    if (currentTime - lastSensorUpdateTime >= SENSOR_UPDATE_INTERVAL_MS) {
+        lastSensorUpdateTime = currentTime;
 
-    imu.update();       // Reads new data from IMU
-    inputMux.update();  // Reads all 16 channels
+        imu.update();       // Reads new data from IMU
+        inputMux.update();  // Reads all 16 channels
 
-    // These managers read from InputMux's state
-    dipSwitch.update();
-    button.update();
-    distSensors.update();
-    lineSensors.update();
-  }
-
-  // --- 1b. 100ms LED Update Group ---
-  if (currentTime - lastLedUpdateTime >= LED_UPDATE_INTERVAL_MS) {
-    lastLedUpdateTime = currentTime;
-    leds.update();  // Pushes buffered LED data to the strip
-  }
-
-
-  // --- 2. Run the Strategy ---
-  // This ONE line replaces all your old test code.
-  // It will call start(), execute(), and stop() on the
-  // correct routines at the correct time.
-  // NOTE: This runs *every loop* to be as responsive as possible,
-  // using the latest data fetched by the timed updaters.
-  strategyManager.run();
-
-  // --- 4. Test Sensors (Periodic) ---
-  // This debug printout is still very useful.
-  if (currentTime - lastPrintTime >= PRINT_INTERVAL_MS) {
-    lastPrintTime = currentTime;
-
-    Serial.println("--- Sensor Readout ---");
-
-    // NEW: Print which routine is currently active
-    Serial.print("Active Routine: ");
-    Serial.println(strategyManager.getInfo());
-
-    // Test DIP Switch
-    Serial.print("DIP Switch Value: ");
-    Serial.print(dipSwitch.getValue());
-    if (dipSwitch.hasChanged()) {
-      Serial.print(" (CHANGED!)");
+        // --- ADDED: Update TOF and Servo managers ---
+        tof.update();    // Reads all TOF sensors via I2C Mux
+        servos.update();  // (For completeness, even if empty)
+        
+        // These managers read from InputMux's state
+        dipSwitch.update();
+        button.update();
+        distSensors.update();
+        lineSensors.update();
     }
-    Serial.println();
 
-    // Test Button
-    Serial.print("Button: ");
-    Serial.println(inputMux.getValue(MUX_BUTTON));
+    // --- 1b. 100ms LED Update Group ---
+    if (currentTime - lastLedUpdateTime >= LED_UPDATE_INTERVAL_MS) {
+        lastLedUpdateTime = currentTime;
+        leds.update(); // Pushes buffered LED data to the strip
+    }
 
-    // Test Line Sensors
-    Serial.print("Line Sensors (L, R, B): ");
-    Serial.print(lineSensors.getValue(LineSensor::LEFT_TOP));
-    Serial.print(", ");
-    Serial.print(lineSensors.getValue(LineSensor::RIGHT_TOP));
-    Serial.print(", ");
-    Serial.println(lineSensors.getValue(LineSensor::BACK));
 
-    // Test Distance Sensors
-    Serial.print("Dist Sensors (L, M, R): ");
-    Serial.print(distSensors.isDetecting(JsumoSensor::LEFT) ? "1" : "0");
-    Serial.print(", ");
-    Serial.print(distSensors.isDetecting(JsumoSensor::MIDDLE) ? "1" : "0");
-    Serial.print(", ");
-    Serial.println(distSensors.isDetecting(JsumoSensor::RIGHT) ? "1" : "0");
+    // --- 2. Run the Strategy ---
+    // This ONE line replaces all your old test code.
+    strategyManager.run();
 
-    // Test IMU
-    Serial.print("IMU Gyro (z): ");
-    Serial.println(imu.getZ());
-  }
+    // --- 4. Test Sensors (Periodic) ---
+    if (currentTime - lastPrintTime >= PRINT_INTERVAL_MS) {
+        lastPrintTime = currentTime;
+
+        Serial.println("--- Sensor Readout ---");
+
+        // NEW: Print which routine is currently active
+        Serial.print("Active Routine: ");
+        Serial.println(strategyManager.getInfo());
+
+        // Test DIP Switch
+        Serial.print("DIP Switch Value: ");
+        Serial.print(dipSwitch.getValue());
+        if (dipSwitch.hasChanged()) {
+            Serial.print(" (CHANGED!)");
+        }
+        Serial.println();
+
+        // Test Button
+        Serial.print("Button: ");
+        Serial.println(inputMux.getValue(MUX_BUTTON));
+
+        // Test Line Sensors
+        Serial.print("Line Sensors (L, R, B): ");
+        Serial.print(lineSensors.getValue(LineSensor::LEFT_TOP));
+        Serial.print(", ");
+        Serial.print(lineSensors.getValue(LineSensor::RIGHT_TOP));
+        Serial.print(", ");
+        Serial.println(lineSensors.getValue(LineSensor::BACK));
+
+        // Test Distance Sensors
+        Serial.print("Dist Sensors (L, M, R): ");
+        Serial.print(distSensors.isDetecting(JsumoSensor::LEFT) ? "1" : "0");
+        Serial.print(", ");
+        Serial.print(distSensors.isDetecting(JsumoSensor::MIDDLE) ? "1" : "0");
+        Serial.print(", ");
+        Serial.println(distSensors.isDetecting(JsumoSensor::RIGHT) ? "1" : "0");
+
+        // Test IMU
+        Serial.print("IMU Gyro (z): ");
+        Serial.println(imu.getZ());
+
+        // --- ADDED: Test TOF Sensors ---
+        Serial.print("TOF Sensors (mm): ");
+        for (size_t i = 0; i < tof.getSensorCount(); i++) {
+            uint16_t dist = tof.getDistance(i);
+            if (dist >= 8190) { // 8190+ is a timeout/error
+                Serial.print("T/O");
+            } else {
+                Serial.print(dist);
+            }
+            if (i < tof.getSensorCount() - 1) {
+                Serial.print(", "); // Add comma between values
+            }
+        }
+        Serial.println(); // Newline at the end
+
+        // --- ADDED: Servo Info ---
+        Serial.println(servos.getInfo());
+    }
 }
 
 
@@ -272,6 +299,20 @@ void addFunctions(uint8_t val) {
       strategyManager.setLineProgram(&lineEscape);*/
       break;
     case 2:
+      strategyManager.add(&prestart);
+      strategyManager.add(&normalRoutine);
+      strategyManager.add(&lineEscape);
+      strategyManager.setLineProgram(&lineEscape);
+      break;
+    case 3:
+      strategyManager.add(&prestart);
+      strategyManager.add(&circlingProgram);
+      strategyManager.add(&normalRoutine);
+      strategyManager.add(&lineEscape);
+      strategyManager.setLineProgram(&lineEscape);
+      break;
+    case 4:
+      strategyManager.add(&prestartLaunch);
       strategyManager.add(&normalRoutine);
       strategyManager.add(&lineEscape);
       strategyManager.setLineProgram(&lineEscape);

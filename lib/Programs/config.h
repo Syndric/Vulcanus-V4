@@ -72,6 +72,12 @@ using namespace Managers;
 // (Pin is hardcoded in LEDDriver.cpp per user)
 #define NUM_LEDS 4  // Total number of LEDs in the strip
 
+// TOFS
+#define TOF_LEFT 3
+#define TOF_CENTER_LEFT 2
+#define TOF_CENTER 4
+#define TOF_CENTER_RIGHT 1
+#define TOF_RIGHT 0
 // ====================================================================
 // ## 2. Create Setup Objects ##
 // ====================================================================
@@ -155,7 +161,7 @@ extern Drivers::TCA9548ADriver i2cMux;
 Drivers::TCA9548ASetup i2cMuxSetup("i2c_mux", I2C_MUX_ADDRESS);
 
 // 2.11 VL53L0X
-std::vector<uint8_t> tofSensorChannels = {0, 1, 2, 3, 4};
+std::vector<uint8_t> tofSensorChannels = {TOF_LEFT, TOF_CENTER_LEFT, TOF_CENTER, TOF_CENTER_RIGHT, TOF_RIGHT};
 Managers::VL53L0XManagerSetup tofManagerSetup(
     "tof_manager",     // ID
     i2cMux,            // Pass the driver object

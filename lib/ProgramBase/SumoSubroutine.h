@@ -3,6 +3,7 @@
 #include "BaseSubroutine.h"
 
 // --- Include all driver and manager headers ---
+#include "ButtonManager.h"
 #include "CD74HC4067Driver.h"
 #include "DipSwitch4Bit.h"
 #include "InputMux.h"
@@ -10,8 +11,10 @@
 #include "LEDDriver.h"
 #include "LineSensor.h"
 #include "MPU6050Driver.h"
+#include "ServoManager.h"
 #include "TB67H420FTGDriver.h"
-#include "ButtonManager.h"
+#include "TCA9548ADriver.h"
+#include "VL53L0XManager.h"
 
 namespace Classes {
 /**
@@ -40,7 +43,10 @@ class SumoSetup {
             Managers::LineSensorManager& lineSensors_in,
             Drivers::TB67H420FTGDriver& motor1_in,
             Drivers::TB67H420FTGDriver& motor2_in,
-            Drivers::MPU6050Driver& imu_in, Drivers::LEDDriver& leds_in)
+            Drivers::MPU6050Driver& imu_in, Drivers::LEDDriver& leds_in,
+            Managers::ServoManager& servo_in,
+            Drivers::TCA9548ADriver& i2cmux_in,
+            Managers::VL53L0XManager& tof_in)
       : muxDrive(muxDrive_in),
         inputMux(inputMux_in),
         dipSwitch(dipSwitch_in),
@@ -50,7 +56,10 @@ class SumoSetup {
         motor1(motor1_in),
         motor2(motor2_in),
         imu(imu_in),
-        leds(leds_in) {
+        leds(leds_in),
+        servos(servo_in),
+        i2cmux(i2cmux_in),
+        tof(tof_in) {
     // Constructor body is empty, as all initialization
     // is handled in the initializer list above.
   }
@@ -62,6 +71,11 @@ class SumoSetup {
   Managers::ButtonManager& button;
   Managers::JsumoDistanceManager& distSensors;
   Managers::LineSensorManager& lineSensors;
+
+  // --- I2C Mux Stack
+  Managers::ServoManager& servos;
+  Drivers::TCA9548ADriver& i2cmux;
+  Managers::VL53L0XManager& tof;
 
   // --- Standalone Drivers ---
   Drivers::TB67H420FTGDriver& motor1;
@@ -119,7 +133,7 @@ class SumoSubroutine : public BaseSubroutine {
    * Concrete classes will set m_isFinished = true; when they are done.
    */
   virtual bool isFinished() override { return m_isFinished; }
-  
+
   virtual bool isInterrupt() override { return m_lineInterrupt; }
 
   // --- Pure Virtual Functions (must be implemented by concrete classes) ---
@@ -137,7 +151,10 @@ class SumoSubroutine : public BaseSubroutine {
    * @brief Resets the routine's state so it can run again.
    * A default implementation is provided that just resets the 'finished' flag.
    */
-  virtual void reset() override { m_isFinished = false; m_lineInterrupt = false; }
+  virtual void reset() override {
+    m_isFinished = false;
+    m_lineInterrupt = false;
+  }
 
  protected:
   /**
